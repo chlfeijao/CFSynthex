@@ -1,0 +1,10 @@
+// Numeric control order shared by the MPC UI and its Q-Link banks.
+FX_KNOBS("ch_rate", "ch_depth", "ch_mix")
+FX_KNOBS("rv_size", "rv_damp", "rv_mix")
+FX_KNOBS("tape_mix", "tape_time", "tape_feedback", "tape_tone", "tape_res", "tape_flutter")
+FX_KNOBS("bbd_mix", "bbd_time", "bbd_feedback", "bbd_tone")
+FX_KNOBS("grey_time", "grey_size", "grey_damp", "grey_diff", "grey_feedback", "grey_mix")
+FX_KNOBS("flange_mix", "flange_rate", "flange_depth", "flange_feedback")
+FX_KNOBS("phaser_mix", "phaser_rate", "phaser_depth", "phaser_feedback", "phaser_stages")
+FX_KNOBS("diffuse_mix", "diffuse_time", "diffuse_feedback", "diffuse_spread")
+FX_KNOBS("space_mix", "space_rate", "space_depth", "space_feedback")

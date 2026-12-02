@@ -1,0 +1,13 @@
+{
+  "pages": [
+    {
+      "name": "SYNTH",
+      "controls": [
+        { "param": "Timbre", "widget": "knob", "overlay": "menu" },
+        { "param": "Cutoff", "widget": "knob", "polarity": "bipolar" },
+        { "param": "Resonance", "widget": "knob", "polarity": "bipolar" },
+        { "param": "Volume", "widget": "fader" }
+      ]
+    }
+  ]
+}

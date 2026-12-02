@@ -1,0 +1,17 @@
+{
+  "name": "CFSynthex",
+  "manufacturer": "Scintilla Port",
+  "version": "0.5.6",
+  "format": "vst2",
+  "kind": "instrument",
+  "uid": "Swk6",
+  "numInputs": 0,
+  "numOutputs": 2,
+  "category": "Synth",
+  "file32": "VST/cfsynthex-arm32.so",
+  "file64": "VST/cfsynthex-arm64.so",
+  "description": "Scintilla fixed-point Synthex synthesizer for MPC; 80 presets.",
+  "author": "Scintilla contributors and MPC port",
+  "url": "https://github.com/joakimeriksson/scintilla-fm1",
+  "license": "GPL-3.0-only"
+}
