@@ -1,0 +1,71 @@
+{
+  "version": "1.1.4",
+  "repository": "https://github.com/chlfeijao/CFSynthex",
+  "release": "https://github.com/chlfeijao/CFSynthex/releases/tag/v1.1.4",
+  "source_tag": "v1.1.4",
+  "source_commit": "76f6fc359b3f1d4b1dca41ac7a26c8057520aeed",
+  "distribution_branch": "downloads-v1.1.4",
+  "distribution_commit": "48ce728b51df0c46f80b5258ff71ef72058c5012",
+  "reference_tag": "v1.1.3-mpc",
+  "reference_commit": "a37167c6bcc89d48bba20f2c33f3cf38c20dfa73",
+  "artifacts": [
+    {
+      "name": "CFSynthex-1.1.4-Fonte.zip",
+      "role": "Árvore publicada com código, dependências, skins e fontes dos manuais",
+      "size": 25964584,
+      "sha256": "2fcc04811137f3f1ea9f1ef62e90f42c091ee65caa7b1b739663cde5ea2791d8",
+      "url": "https://raw.githubusercontent.com/chlfeijao/CFSynthex/48ce728b51df0c46f80b5258ff71ef72058c5012/downloads/CFSynthex-1.1.4-Fonte.zip"
+    },
+    {
+      "name": "CFSynthex-1.1.4-MPC.zip",
+      "role": "Instalador MPC ARM32 e ARM64",
+      "size": 14983771,
+      "sha256": "60ebd6790db0409017e7fc845602b636a3f577d632d35599e472a3ae9a6493c1",
+      "url": "https://raw.githubusercontent.com/chlfeijao/CFSynthex/48ce728b51df0c46f80b5258ff71ef72058c5012/downloads/CFSynthex-1.1.4-MPC.zip"
+    },
+    {
+      "name": "CFSynthex-1.1.4-VST3-Windows-x64.zip",
+      "role": "VST3 Windows x64",
+      "size": 374996,
+      "sha256": "230e6b8ce9f8ab5450a4498c87c361029c1e965d40b66f47cbfb56133e1e124a",
+      "url": "https://raw.githubusercontent.com/chlfeijao/CFSynthex/48ce728b51df0c46f80b5258ff71ef72058c5012/downloads/CFSynthex-1.1.4-VST3-Windows-x64.zip"
+    },
+    {
+      "name": "CFSynthex-1.1.4-VST3-macOS-Universal.zip",
+      "role": "VST3 macOS Intel e Apple Silicon",
+      "size": 543373,
+      "sha256": "fd06351a965ac473985543cbc91765fe8275d9b7031c005d2b15d30fbafe9f7c",
+      "url": "https://raw.githubusercontent.com/chlfeijao/CFSynthex/48ce728b51df0c46f80b5258ff71ef72058c5012/downloads/CFSynthex-1.1.4-VST3-macOS-Universal.zip"
+    },
+    {
+      "name": "CFSynthex-Manual-EN.pdf",
+      "role": "Manual em inglês",
+      "size": 15764368,
+      "sha256": "791d4bdb861ac91f65f3f43028c44c85aa41d95f0c88cb39cee9a667a2fad6d4",
+      "url": "https://raw.githubusercontent.com/chlfeijao/CFSynthex/48ce728b51df0c46f80b5258ff71ef72058c5012/downloads/CFSynthex-Manual-EN.pdf"
+    },
+    {
+      "name": "CFSynthex-Manual-PT.pdf",
+      "role": "Manual em português",
+      "size": 15767983,
+      "sha256": "f91875544121d4a403234c614c6b2a46fca14f17f390d273875cbf4e6a1a62bc",
+      "url": "https://raw.githubusercontent.com/chlfeijao/CFSynthex/48ce728b51df0c46f80b5258ff71ef72058c5012/downloads/CFSynthex-Manual-PT.pdf"
+    },
+    {
+      "name": "SHA256SUMS.txt",
+      "role": "Hashes do lançamento 1.1.4",
+      "size": 572,
+      "sha256": "4fc66e19ddad4b284c9d373c0fcabb4c7b0871812d83534b973a40d89f339e4d",
+      "url": "https://raw.githubusercontent.com/chlfeijao/CFSynthex/48ce728b51df0c46f80b5258ff71ef72058c5012/downloads/SHA256SUMS.txt"
+    }
+  ],
+  "references": [
+    {
+      "name": "Synth-Patch-Vault-CFSynthex-1.1.3-MPC.zip",
+      "role": "Instalador MPC 1.1.3 aprovado para referência visual e funcional",
+      "size": 14942114,
+      "sha256": "7cbbb5a86f8a28024ab6eba37bc7a4f641a2be3f5cbef70a8ecf1031bb658bec",
+      "url": "https://raw.githubusercontent.com/chlfeijao/CFSynthex/a37167c6bcc89d48bba20f2c33f3cf38c20dfa73/downloads/Synth-Patch-Vault-CFSynthex-1.1.3-MPC.zip"
+    }
+  ]
+}

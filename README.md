@@ -9,7 +9,7 @@
 - [VST3 para Windows x64](https://raw.githubusercontent.com/chlfeijao/CFSynthex/48ce728b51df0c46f80b5258ff71ef72058c5012/downloads/CFSynthex-1.1.4-VST3-Windows-x64.zip)
 - [VST3 para macOS Universal](https://raw.githubusercontent.com/chlfeijao/CFSynthex/48ce728b51df0c46f80b5258ff71ef72058c5012/downloads/CFSynthex-1.1.4-VST3-macOS-Universal.zip)
 - [Manual em português](https://raw.githubusercontent.com/chlfeijao/CFSynthex/48ce728b51df0c46f80b5258ff71ef72058c5012/downloads/CFSynthex-Manual-PT.pdf) · [English user manual](https://raw.githubusercontent.com/chlfeijao/CFSynthex/48ce728b51df0c46f80b5258ff71ef72058c5012/downloads/CFSynthex-Manual-EN.pdf)
-- [Código-fonte para recuperação](https://raw.githubusercontent.com/chlfeijao/CFSynthex/48ce728b51df0c46f80b5258ff71ef72058c5012/downloads/CFSynthex-1.1.4-Fonte.zip) · [Instruções de recuperação](docs/BUILD-AND-RECOVERY.md)
+- [Código-fonte para recuperação](https://raw.githubusercontent.com/chlfeijao/CFSynthex/48ce728b51df0c46f80b5258ff71ef72058c5012/downloads/CFSynthex-1.1.4-Fonte.zip) · [Instruções de recuperação](docs/BUILD-AND-RECOVERY.md) · [Decisões e continuidade](docs/recuperacao/README.md)
 
 ![Tela HOME do MPC](docs/manual/images/home.png)
 ![Sequenciador do MPC](docs/manual/images/sequencer.png)
