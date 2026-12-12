@@ -189,6 +189,7 @@ struct Param
     float skew = 1.0f;       // 1 = linear, <1 gives more resolution at the low end
     bool  logarithmic = false;
     int   decimals = 2;
+    int   integerStep = 1;
     bool  automatable = true;
     bool  transient = false;          // Read-only display value updated internally by the instrument.
     std::vector<std::string> choices;   // for Kind::Choice
@@ -202,7 +203,7 @@ struct Param
             case Kind::Bool:   return norm >= 0.5f ? 1.0f : 0.0f;
             case Kind::Choice: { int n = (int)choices.size(); if (n < 2) return 0.0f;
                                  return (float)clamp((int)std::lround(norm * (float)(n - 1)), 0, n - 1); }
-            case Kind::Int:    return std::round(min + norm * (max - min));
+            case Kind::Int:    return clamp(min + integerStep * std::round(norm * (max - min) / integerStep), min, max);
             case Kind::Float:
             default:
                 if (logarithmic && min > 0.0f && max > 0.0f)
@@ -358,6 +359,10 @@ public:
     // Optional: custom value text. Return false to use the default formatting.
     virtual bool formatValue(int index, float plainValue, std::string& out) { (void)index; (void)plainValue; (void)out; return false; }
 
+    // The host may present a resolved default while the saved value still means "use preset".
+    virtual float hostParameterValue(int index) const { return getNormalised(index); }
+    virtual void setHostParameterValue(int index, float value) { setNormalised(index, value); }
+
     // ----- parameter declaration (call from your constructor) --------------
     int addParam(const Param& p)
     {
@@ -390,7 +395,7 @@ public:
     // Tell the host a parameter moved (e.g. from a MIDI CC). Not from the audio thread if avoidable.
     void notifyHostParameterChanged(int i)
     {
-        if (host_ && effect_) host_(effect_, audioMasterAutomate, i, 0, nullptr, getNormalised(i));
+        if (host_ && effect_) host_(effect_, audioMasterAutomate, i, 0, nullptr, hostParameterValue(i));
     }
     // Ask the host to re-read parameter names/values (needed if your names change dynamically).
     void requestDisplayUpdate() { if (host_ && effect_) host_(effect_, audioMasterUpdateDisplay, 0, 0, nullptr, 0.0f); }
@@ -568,7 +573,7 @@ public:
     std::string displayText(int i)
     {
         std::string s;
-        float plain = get(i);
+        const float plain = param(i).toPlain(hostParameterValue(i));
         if (!formatValue(i, plain, s)) s = params_[(size_t)i].display(plain);
         return s;
     }
@@ -705,7 +710,7 @@ inline VstIntPtr dispatcher(AEffect* e, VstInt32 opcode, VstInt32 index, VstIntP
             copyString(pp->shortLabel, sizeof(pp->shortLabel), pr.name.c_str());
             if (pr.kind == Param::Kind::Bool) pp->flags |= kVstParameterIsSwitch;
             if (pr.kind == Param::Kind::Int || pr.kind == Param::Kind::Choice)
-            { pp->flags |= kVstParameterUsesIntegerMinMax | kVstParameterUsesIntStep; pp->minInteger = (VstInt32)pr.min; pp->maxInteger = (VstInt32)pr.max; pp->stepInteger = 1; pp->largeStepInteger = 1; }
+            { pp->flags |= kVstParameterUsesIntegerMinMax | kVstParameterUsesIntStep; pp->minInteger = (VstInt32)pr.min; pp->maxInteger = (VstInt32)pr.max; pp->stepInteger = pr.integerStep; pp->largeStepInteger = pr.integerStep; }
             return 1;
         }
 
@@ -780,13 +785,13 @@ inline void setParameter(AEffect* e, VstInt32 index, float value)
 {
     Plugin* p = self(e);
     if (p != nullptr && index >= 0 && index < p->numParams() && !p->param(index).transient)
-        p->setNormalised((int)index, value);
+        p->setHostParameterValue((int)index, value);
 }
 
 inline float getParameter(AEffect* e, VstInt32 index)
 {
     Plugin* p = self(e);
-    return (p != nullptr && index >= 0 && index < p->numParams()) ? p->getNormalised((int)index) : 0.0f;
+    return (p != nullptr && index >= 0 && index < p->numParams()) ? p->hostParameterValue((int)index) : 0.0f;
 }
 
 inline AEffect* createEffect(Plugin* plugin, audioMasterCallback host)

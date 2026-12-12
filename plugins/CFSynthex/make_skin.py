@@ -247,7 +247,7 @@ def read_controls(params):
             raise ValueError(f"Invalid DCO binding for {name}")
         parsed[f"dco{osc + 1}wave"] = ("OSC", "Waveform", [upper.handle, lower.handle],
                                       ["Patch", "Triangle", "Saw", "Square", "Pulse", "Cross PWM"])
-    if wave_start + 13 != len(params):
+    if wave_start + 18 != len(params):
         raise ValueError("Unmapped parameters. Build the native binary and regenerate params.json.")
     return parsed, 5 + len(rows), part_start
 
@@ -441,6 +441,10 @@ class Skin:
             self.section(main, title, (x, 247, width, 351))
         self.parameter(main, "master_tune", (43, 346, 129, 140))
         self.parameter(main, "fine_tune", (174, 346, 129, 140))
+        cap(main, "Vintage", self.params[-4].handle, 1, 1, 46, 509, size=(111, 65))
+        age = self.params[-3]
+        self.replacements[age.handle] = age.choices
+        self.dial(main, "AGE (YEARS)", age.handle, (174, 465, 129, 124))
         mode = self.controls["layer_mode"][2][0]
         self.replacements[mode] = self.controls["layer_mode"][3]
         for index, name in enumerate(("Single", "Split", "Double"), 1):
@@ -458,7 +462,7 @@ class Skin:
         self.pane(children, "program lower presets", self.browser("LOWER", local, 3, is_lower=True),
                   visibility(local, 2, 3))
         self.tab("PROGRAM", 1, 0, children, [self.controls[k][2][0] for k in
-                 ("master_tune", "fine_tune", "split_note", "balance")] + [self.param(0)])
+                 ("master_tune", "fine_tune", "split_note", "balance")] + [self.param(0), age.handle])
 
     def section(self, content, title, rect):
         x, y, w, _ = rect
@@ -587,7 +591,7 @@ class Skin:
         slot_lists = [next(csv.reader([line.removeprefix("FX_KNOBS(")[:-1]], skipinitialspace=True))
                       for line in (PROJECT / "src" / "effect_knobs.inc").read_text().splitlines()
                       if line.startswith("FX_KNOBS(")]
-        editor = [param.handle for param in self.params[-8:]]
+        editor = [param.handle for param in self.params[-13:-5]]
         local = self.nav["fx"]
         children = []
         main = [self.heading("FX ROUTER")]
@@ -638,18 +642,21 @@ class Skin:
         transport = [("WRITE", self.controls["seq_write"][2][0]),
                      ("BEATS / RESTS", self.controls["seq_rest"][2][0]),
                      ("DELETE", self.controls["seq_delete"][2][0]),
-                     ("PLAY", self.params[-9].handle),
+                     ("PLAY", self.params[-14].handle),
                      ("STOP / READY", self.controls["seq_ready"][2][0]),
                      ("RESET", self.controls["seq_reset"][2][0])]
         for i, (title, target) in enumerate(transport):
             cap(children, title, target, 1, 1, 44 + 199 * i, 366, size=(185, 84))
-        self.parameter(children, "seq_loop", (64, 442, 490, 78))
-        self.parameter(children, "seq_rec_mode", (652, 442, 510, 78))
+        self.parameter(children, "seq_loop", (64, 448, 390, 72))
+        self.parameter(children, "seq_rec_mode", (476, 448, 490, 72))
+        cap(children, "Clear Track", self.params[-5].handle, 1, 1, 1000, 453, size=(211, 60))
         page = self.param(self.seq_page)
         self.replacements[page] = [str(i) for i in range(1, 9)]
         children.append(label("EVENT PAGE", (39, 530, 165, 35), 18, justify=LEFT))
         for i in range(8):
             cap(children, str(i + 1), page, i, 8, 200 + i * 54, 529, small=True)
+        cap(children, "Previous", self.params[-2].handle, 1, 1, 676, 529, size=(144, 38))
+        cap(children, "Next", self.params[-1].handle, 1, 1, 830, 529, size=(144, 38))
         highlight = self.param(self.seq_page + 17)
         for i in range(16):
             rect = (37 + i * 76, 574, 72, 43)

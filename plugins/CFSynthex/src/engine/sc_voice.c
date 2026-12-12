@@ -701,7 +701,7 @@ void sc_voice_note_off(sc_voice_t *v, const sc_prep_t *p)
 static inline int32_t cutoff_note(const sc_voice_t *v, const sc_prep_t *p, int32_t e1, int32_t l1, int32_t l2,
                                   int32_t key_q16)
 {
-    int64_t c = p->c_base;
+    int64_t c = p->c_base + v->vintage_cutoff;
     c += ((int64_t)l1 * p->kc[0] + (int64_t)l2 * p->kc[1]) >> 20;
     c += ((int64_t)(v->vel - SC_ONE16 / 2) * p->kc_vel) >> 16;
     c += ((int64_t)e1 * p->kc_env) >> 30;
@@ -723,7 +723,7 @@ typedef struct { int64_t base; int32_t ke, ke1; } env_cut_t;
 static inline env_cut_t env_cut(const sc_voice_t *v, const sc_prep_t *p, int32_t key_q16)
 {
     env_cut_t c;
-    c.base = p->c_base + (((int64_t)(v->vel - SC_ONE16 / 2) * p->kc_vel) >> 16)
+    c.base = p->c_base + v->vintage_cutoff + (((int64_t)(v->vel - SC_ONE16 / 2) * p->kc_vel) >> 16)
            + (((int64_t)(key_q16 - (60 << 16)) * p->kc_key) >> 16);
     c.ke = p->kc_env;
     c.ke1 = p->kc_env1;
@@ -902,8 +902,8 @@ static void render_general(sc_voice_t *v, const sc_prep_t *p, int32_t *out, uint
         if (v->off2) v->off2 = (int32_t)(((int64_t)v->off2 * v->c2 + (1 << 29)) >> 30);
 
         int32_t note = (int32_t)(v->cur >> 16) + v->bend + p->joy_pitch;
-        int32_t n1 = note + p->semi1 + (v->off1 >> 8);
-        int32_t n2 = note + p->semi2 + (v->off2 >> 8);
+        int32_t n1 = note + p->semi1 + v->vintage_pitch1 + (v->off1 >> 8);
+        int32_t n2 = note + p->semi2 + v->vintage_pitch2 + (v->off2 >> 8);
         if (use & SC_USE_P1MOD)
             n1 += (int32_t)(((int64_t)l1 * p->kp1[0] + (int64_t)l2 * p->kp1[1]) >> 20);
         if (use & SC_USE_P2MOD)
@@ -1295,8 +1295,8 @@ void sc_voice_render_lane(sc_voice_t *v, const sc_prep_t *p, int32_t *out, uint3
                 if (v->off1) v->off1 = (int32_t)(((int64_t)v->off1 * v->c1 + (1 << 29)) >> 30);
                 if (v->off2) v->off2 = (int32_t)(((int64_t)v->off2 * v->c2 + (1 << 29)) >> 30);
                 int32_t note = (int32_t)(v->cur >> 16) + v->bend + p->joy_pitch;
-                int32_t n1 = note + p->semi1 + (v->off1 >> 8);
-                int32_t n2 = note + p->semi2 + (v->off2 >> 8);
+                int32_t n1 = note + p->semi1 + v->vintage_pitch1 + (v->off1 >> 8);
+                int32_t n2 = note + p->semi2 + v->vintage_pitch2 + (v->off2 >> 8);
                 if (use & SC_USE_P1MOD)
                     n1 += (int32_t)(((int64_t)l1[i] * p->kp1[0] + (int64_t)l2[i] * p->kp1[1]) >> 20);
                 if (use & SC_USE_P2MOD)
@@ -1310,7 +1310,7 @@ void sc_voice_render_lane(sc_voice_t *v, const sc_prep_t *p, int32_t *out, uint3
             }
         } else {
             int32_t note = (int32_t)(v->cur >> 16) + v->bend + p->joy_pitch;
-            int32_t n1 = note + p->semi1, n2 = note + p->semi2;
+            int32_t n1 = note + p->semi1 + v->vintage_pitch1, n2 = note + p->semi2 + v->vintage_pitch2;
             if (n1 != v->n1) { v->n1 = n1; v->dt1 = sc_pitch_inc(n1); if (v->dt1 > MAX_DT) v->dt1 = MAX_DT; }
             if (n2 != v->n2) { v->n2 = n2; v->dt2 = sc_pitch_inc(n2); if (v->dt2 > MAX_DT) v->dt2 = MAX_DT; }
             uint32_t d1 = v->dt1, d2 = v->dt2;

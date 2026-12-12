@@ -29,7 +29,8 @@ void TapeDelay2::processReplacing(float **inputs, float **outputs, int sampleFra
 	//[1] is resonance, 0.7071 is Butterworth. Also can't be zero
 	regenFilterL[0] = regenFilterR[0] = ((pow(C,3)*0.4)+0.0001);
 	regenFilterL[1] = regenFilterR[1] = pow(D,2)+0.01; //resonance
-	double K = tan(M_PI * regenFilterR[0]);
+	constexpr double pi = 3.14159265358979323846;
+	double K = tan(pi * regenFilterR[0]);
 	double norm = 1.0 / (1.0 + K / regenFilterR[1] + K * K);
 	regenFilterL[2] = regenFilterR[2] = K / regenFilterR[1] * norm;
 	regenFilterL[4] = regenFilterR[4] = -regenFilterR[2];
@@ -40,7 +41,7 @@ void TapeDelay2::processReplacing(float **inputs, float **outputs, int sampleFra
 	//[1] is resonance, 0.7071 is Butterworth. Also can't be zero
 	outFilterL[0] = outFilterR[0] = regenFilterR[0];
 	outFilterL[1] = outFilterR[1] = regenFilterR[1] * 1.618033988749894848204586; //resonance
-	K = tan(M_PI * outFilterR[0]);
+	K = tan(pi * outFilterR[0]);
 	norm = 1.0 / (1.0 + K / outFilterR[1] + K * K);
 	outFilterL[2] = outFilterR[2] = K / outFilterR[1] * norm;
 	outFilterL[4] = outFilterR[4] = -outFilterR[2];

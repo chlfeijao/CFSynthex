@@ -388,6 +388,8 @@ class Builder:
 
     def link_flags_arm(self):
         flags = ["-Wl,--gc-sections"]
+        if self.manifest.get("keepLibraryLoaded"):
+            flags.append("-Wl,-z,nodelete")
         if not self.args.debug:
             flags.append("-Wl,-s")
         return flags
@@ -416,6 +418,8 @@ class Builder:
 
     def build_native(self, output):
         flags = self.common_flags()
+        if not IS_WINDOWS and not IS_MAC and self.manifest.get("keepLibraryLoaded"):
+            flags.append("-Wl,-z,nodelete")
         if self.toolchain == "zig":
             argv = self.zig + ["c++"] + flags + native_target_flags_for_zig() + ["-o", output] + self.sources
         else:
@@ -878,6 +882,10 @@ def main(argv=None):
         os.makedirs(out_dir, exist_ok=True)
         shutil.copyfile(os.path.join(project, "plugin.json"), os.path.join(out_dir, "plugin.json"))
         log("  copied plugin.json")
+        icon = os.path.join(project, "icon.png")
+        if os.path.isfile(icon):
+            shutil.copyfile(icon, os.path.join(out_dir, "icon.png"))
+            log("  copied icon.png")
         has_skins = make_skins(project, out_dir, params_json, args.no_ui)
         n_content = copy_content(project, out_dir)
         if n_content:

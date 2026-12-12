@@ -5,6 +5,7 @@
 #include "fx/Effects.hpp"
 #include "engine/sc_synth.h"
 #include "Sequencer.hpp"
+#include "UserBank.hpp"
 #define _Static_assert static_assert
 #include "engine/sc_presets.h"
 #undef _Static_assert
@@ -15,11 +16,18 @@
 class ScintillaMPC final : public mpc::Plugin
 {
 public:
-    ScintillaMPC() : Plugin(makeInfo())
+    explicit ScintillaMPC(std::string userFolder = defaultUserFolder())
+        : Plugin(makeInfo()), userBank_(std::move(userFolder))
     {
         std::vector<std::string> names;
         for (unsigned i = 0; i < SC_N_PRESETS; ++i)
             names.emplace_back(sc_preset_name(i));
+
+        for (int slot = 1; slot <= UserBank::Slots; ++slot) {
+            char name[16];
+            std::snprintf(name, sizeof name, "USER %03d", slot);
+            names.emplace_back(name);
+        }
 
         addParam(mpc::floatParam("volume", "Volume", 0, 100, 75, "%", 0));
         addParam(mpc::choiceParam("patch", "Timbre", names, 0));
@@ -27,6 +35,12 @@ public:
         addParam(mpc::floatParam("resonance", "Resonance", -100, 100, 0, "%", 0));
         addParam(mpc::choiceParam("edit_scope", "Edit Layer", {"Both", "Upper", "Lower"}, 0));
         registerPanel(false);
+        for (int i = FirstEdit; i < numParams(); ++i) {
+            if (param(i).id == "seq_track") sequenceTrack_ = i;
+            if (param(i).id == "seq_rest") sequenceRest_ = i;
+            if (param(i).id == "seq_rate") sequenceRate_ = i;
+        }
+        set(sequenceTrack_, 1);
         auto lowerNames = names;
         lowerNames.insert(lowerNames.begin(), "Follow Upper");
         addParam(mpc::choiceParam("lower_patch", "Lower Timbre", lowerNames, 0));
@@ -45,6 +59,8 @@ public:
         }
         partStart_ = numParams();
         registerPanel(true);
+        for (auto& value : resolvedPanel_)
+            value.store(-1.0f, std::memory_order_relaxed);
         seqPage_ = addParam(mpc::intParam("seq_events_page", "Event Page", 0, 7, 0));
         for (int i = 0; i < 16; ++i) {
             const auto id = "seq_event_" + std::to_string(i + 1);
@@ -60,11 +76,11 @@ public:
         for (auto setting : {
                 mpc::intParam("ui_home", "Home View", 0, 1, 0),
                 mpc::intParam("ui_program", "Program View", 0, 2, 0),
-                mpc::intParam("ui_bank", "Timbre Bank", 0, 7, 0),
+                mpc::intParam("ui_bank", "Timbre Bank", 0, 20, 0),
                 mpc::intParam("ui_fx", "Effect View", 0, 9, 0),
                 mpc::intParam("ui_panel", "Panel View", 0, 3, 0),
-                mpc::intParam("ui_pick_upper", "Browse Upper", 0, SC_N_PRESETS - 1, 0),
-                mpc::intParam("ui_pick_lower", "Browse Lower", 0, SC_N_PRESETS, 0),
+                mpc::intParam("ui_pick_upper", "Browse Upper", 0, int(names.size()) - 1, 0),
+                mpc::intParam("ui_pick_lower", "Browse Lower", 0, int(names.size()), 0),
                 mpc::boolParam("ui_apply_upper", "Apply Upper", false),
                 mpc::boolParam("ui_apply_lower", "Apply Lower", false)}) {
             setting.automatable = false;
@@ -96,11 +112,44 @@ public:
                 for (int index = FirstEdit; index < seqPage_; ++index)
                     if (param(index).id == FxKnobIds[effect][slot])
                         fxSources_[effect][slot] = index;
-        for (unsigned i = 0; i < SC_N_PRESETS; ++i) {
+        const auto command = [this](const char* id, const char* name) {
+            auto control = mpc::boolParam(id, name, false);
+            control.automatable = false;
+            return addParam(control);
+        };
+        const auto readout = [this](mpc::Param control) {
+            control.transient = true;
+            control.automatable = false;
+            return addParam(control);
+        };
+        storeUser_ = command("user_store", "Store User");
+        userSlot_ = addParam(mpc::intParam("user_slot", "User Destination", 0, UserBank::Slots - 1, 0));
+        userStatus_ = readout(mpc::intParam("user_status", "User Storage", 0, UserBank::Occupied, 0));
+        confirmUser_ = command("user_confirm", "Confirm User Overwrite");
+        cancelUser_ = command("user_cancel", "Cancel User Overwrite");
+        pendingUser_ = readout(mpc::boolParam("user_pending", "User Overwrite Pending", false));
+        userName_ = readout(mpc::intParam("user_slot_name", "Saved User Name", 0, UserBank::Slots - 1, 0));
+        vintage_ = addParam(mpc::boolParam("vintage", "Vintage", false));
+        auto vintageAge = mpc::intParam("vintage_age", "Age", 0, 100, 0, "");
+        vintageAge.integerStep = 10;
+        vintageAge_ = addParam(vintageAge);
+        clearTrack_ = command("seq_clear_track", "Clear Track");
+        auto prevPage = mpc::boolParam("seq_page_prev", "Previous Event Page", false);
+        prevPage.automatable = false;
+        previousSequencePage_ = addParam(prevPage);
+        auto nextPage = mpc::boolParam("seq_page_next", "Next Event Page", false);
+        nextPage.automatable = false;
+        nextSequencePage_ = addParam(nextPage);
+        playIndicator_ = readout(mpc::boolParam("seq_playing", "Playing", false));
+        timbreLcd_ = readout(mpc::intParam("home_timbre_name", "Selected Timbre", 0, int(names.size()) - 1, 0));
+        followKeys_ = addParam(mpc::boolParam("seq_follow_keys", "Follow Keys", true));
+        for (size_t i = 0; i < names.size(); ++i) {
             std::vector<float> values(numParams(), 0.0f);
             values[Volume] = 75;
             values[Patch] = static_cast<float>(i);
             values[seqPage_] = 0;
+            values[sequenceTrack_] = 1;
+            values[followKeys_] = 1;
             addProgram(names[i].c_str(), std::move(values));
         }
     }
@@ -126,15 +175,85 @@ public:
         updatePatch();
         seqConsumed_.fill(false);
         sequencer_.baseline(S);
-        lastPlaySequence_ = getInt(playSequence_);
+        lastPlaySequence_ = false;
+        if (getBool(playSequence_)) {
+            setNormalised(playSequence_, 0);
+            notifyHostParameterChanged(playSequence_);
+        }
+        syncPlayIndicator(false);
+        setNormalised(clearTrack_, 0);
+        setNormalised(previousSequencePage_, 0);
+        setNormalised(nextSequencePage_, 0);
+        setNormalised(storeUser_, 0);
+        setNormalised(confirmUser_, 0);
+        setNormalised(cancelUser_, 0);
+        setNormalised(pendingUser_, 0);
+        pendingSlot_ = -1;
         activeFxEditor_ = 0;
     }
 
     void saveExtraState(std::vector<uint8_t>& out) override { sequencer_.save(out); }
     void loadExtraState(const uint8_t* data, size_t size) override { sequencer_.load(data, size); }
 
+    float hostParameterValue(int index) const override
+    {
+        const float raw = getNormalised(index);
+        if (raw == 0 && index < int(resolvedPanel_.size())) {
+            const float resolved = resolvedPanel_[index].load(std::memory_order_relaxed);
+            if (resolved >= 0) return resolved;
+        }
+        return raw;
+    }
+
+    void setHostParameterValue(int index, float value) override
+    {
+        if ((index == Patch || index == LowerPatch) &&
+            param(index).toPlain(value) != get(index))
+            clearPatchEdits(index == LowerPatch);
+        if (index == vintageAge_) {
+            set(index, param(index).toPlain(value));
+            return;
+        }
+        const bool panelDial = (index >= FirstEdit && index < sequenceRate_) ||
+                               (index >= partStart_ && index < seqPage_);
+        if (panelDial && ranges_[index].unit && value < EditStart)
+            value = EditStart;
+        setNormalised(index, value);
+    }
+
     bool formatValue(int index, float plain, std::string& out) override
     {
+        if (index == timbreLcd_) {
+            const int program = int(plain);
+            if (program < int(SC_N_PRESETS)) {
+                out = sc_preset_name(static_cast<unsigned>(program));
+            } else {
+                const int slot = program - int(SC_N_PRESETS);
+                const int source = userBank_.source(slot);
+                out = source >= 0 ? sc_preset_name(static_cast<unsigned>(source)) : programName(program);
+            }
+            return true;
+        }
+        if (index == userSlot_) {
+            char slot[16];
+            std::snprintf(slot, sizeof slot, "%03d", int(plain) + 1);
+            out = slot;
+            return true;
+        }
+        if (index == userName_) {
+            const int source = userBank_.source(int(plain));
+            out = source >= 0 ? sc_preset_name(static_cast<unsigned>(source)) : "Posição vazia";
+            return true;
+        }
+        if (index == userStatus_) {
+            const char* messages[] = {"Ready", "Storage unavailable or busy", "Saved", "Saving", "Confirm overwrite"};
+            out = messages[int(plain)];
+            return true;
+        }
+        if (index == vintageAge_) {
+            out = std::to_string(int(plain) / 2) + " yr";
+            return true;
+        }
         if (index > seqPage_ && index <= seqPage_ + 16) {
             const int note = int(plain);
             if (note < 0) out = "—";
@@ -181,12 +300,24 @@ public:
         const bool pageChanged = readFxEditor();
         updatePatch();
         syncFxEditor(pageChanged);
+        updateUserStorage();
+        if (publishReadout(timbreLcd_, getInt(Patch))) requestDisplayUpdate();
         volume_.setTarget(get(Volume) * 0.01f);
+        const bool playRequested = getBool(playSequence_);
+        if (playRequested != lastPlaySequence_) {
+            if (playRequested) sequencer_.playFromBeginning(synth_);
+            else sequencer_.haltPlayback(synth_);
+        }
+        S.followKeys = getBool(followKeys_);
         sequencer_.control(S, synth_);
-        const int play = getInt(playSequence_);
-        if (play != lastPlaySequence_) {
-            sequencer_.playFromBeginning(synth_);
-            lastPlaySequence_ = play;
+        if (!S.realtime && S.rest) {
+            publishReadout(sequenceRest_, 0);
+            S.rest = 0;
+            sequencer_.rearmStepRest();
+        }
+        if (getInt(clearTrack_)) {
+            sequencer_.clearTrack(S.track, synth_);
+            publishReadout(clearTrack_, 0);
         }
         auto renderSpan = [this, &ctx](int from, int to) { render(ctx, from, to); };
 
@@ -199,6 +330,12 @@ public:
             pos = offset;
         }
         sequencer_.process(S, synth_, pos, ctx.numFrames, renderSpan);
+        lastPlaySequence_ = sequencer_.running();
+        if (playRequested != lastPlaySequence_ && getBool(playSequence_) == playRequested) {
+            setNormalised(playSequence_, lastPlaySequence_ ? 1.0f : 0.0f);
+            notifyHostParameterChanged(playSequence_);
+        }
+        syncPlayIndicator(lastPlaySequence_);
         updateSequenceDisplay();
     }
 
@@ -227,7 +364,8 @@ private:
     {
         const int effect = getInt(seqPage_ + 21);
         const int layer = getInt(PanelLayer);
-        const bool changed = effect != activeFxEditor_ || layer != fxEditorLayer_;
+        const bool changed = effect != activeFxEditor_ || layer != fxEditorLayer_ ||
+                             getInt(Patch) != patchIndex_ || getInt(LowerPatch) != lowerIndex_;
         activeFxEditor_ = effect;
         fxEditorLayer_ = layer;
         if (effect == 0) return changed;
@@ -246,6 +384,7 @@ private:
     void syncFxEditor(bool pageChanged)
     {
         if (activeFxEditor_ == 0) return;
+        bool updated = pageChanged;
         for (int slot = 0; slot < FxKnobCount; ++slot) {
             const int base = fxSources_[activeFxEditor_ - 1][slot];
             if (!base) continue;
@@ -256,10 +395,13 @@ private:
                 fxDisplayed_[slot] = actual;
                 fxPresented_[slot] = actual;
                 setNormalised(fxKnob_[slot], actual);
+                notifyHostParameterChanged(fxKnob_[slot]);
+                updated = true;
             } else {
                 fxPresented_[slot] = getNormalised(fxKnob_[slot]);
             }
         }
+        if (updated) requestDisplayUpdate();
     }
 
     static bool layerField(const char* field)
@@ -387,33 +529,60 @@ private:
         }
     }
 
-    void cacheFxValues(sc_patch_t& P)
+    void cachePanelValues(sc_patch_t& P, sc_perf_t& F)
     {
+        const auto publish = [this](int index, float value) {
+            resolvedPanel_[index].store(mpc::clamp(value, 0.0f, 1.0f), std::memory_order_relaxed);
+        };
+        const int selectedLayer = getInt(PanelLayer);
         for (int layer = 0; layer < 2; ++layer) {
-            auto& C = chorus_[layer];
+            const auto& L = P.layer[layer];
+            const auto& C = chorus_[layer];
             int base = FirstEdit;
-            const auto record = [&](double plain, const char* field) {
-                if (std::strncmp(field, "C.", 2) != 0 && layer != 0) return;
+            const auto record = [&](double plain, bool choice) {
+                if (base >= sequenceRate_) return;
                 const int part = partIndices_[base - FirstEdit][layer];
+                if (!part && layer != 0) return;
                 const auto& range = ranges_[base];
-                fxEffective_[part ? part : base] = mpc::clamp(
-                    static_cast<float>((plain - range.min) / (range.max - range.min)), 0.0f, 1.0f);
+                float raw;
+                if (choice) {
+                    raw = param(base).toNormalised(float(plain));
+                } else {
+                    float ratio = float((plain - range.min) / (range.max - range.min));
+                    if (range.time) {
+                        const float floor = std::max(1.0f, range.min);
+                        ratio = std::log(std::max(floor, float(plain)) / floor) / std::log(range.max / floor);
+                    }
+                    ratio = mpc::clamp(ratio, 0.0f, 1.0f);
+                    raw = EditStart + ratio * (1 - EditStart);
+                    fxEffective_[part ? part : base] = ratio;
+                }
+                if (part) publish(part, raw);
+                if (!part || layer == selectedLayer) publish(base, raw);
             };
-#define FX_FIELD(field) (std::strncmp(#field, "X.", 2) == 0 || std::strncmp(#field, "C.", 2) == 0 || std::strncmp(#field, "P.fx.", 5) == 0)
-            // These aliases satisfy the shared table. Non-FX fields are never evaluated.
-            auto& L = P.layer[layer];
-            sc_perf_t F{};
-#define CF_NUM(group, id, name, field, lo, hi, scale, unit, decimals) if (FX_FIELD(field)) record(field / (65536.0 * scale), #field); ++base;
-#define CF_INT(group, id, name, field, lo, hi, unit) if (FX_FIELD(field)) record(field, #field); ++base;
-#define CF_TIME(group, id, name, field, lo, hi) ++base;
-#define CF_ENUM(group, id, name, field, lo, labels) ++base;
+#define CF_NUM(group, id, name, field, lo, hi, scale, unit, decimals) record(field / (65536.0 * scale), false); ++base;
+#define CF_INT(group, id, name, field, lo, hi, unit) record(field, false); ++base;
+#define CF_TIME(group, id, name, field, lo, hi) CF_NUM(group, id, name, field, lo, hi, 0.001f, "ms", 0)
+#define CF_ENUM(group, id, name, field, lo, labels) record((int(field) < lo && base < sequenceRate_) ? 2 : int(field) - lo + 1, true); ++base;
 #include "panel.inc"
 #undef CF_NUM
 #undef CF_INT
 #undef CF_TIME
 #undef CF_ENUM
-#undef FX_FIELD
+            const auto waveform = [](int wave, int cross, int pwm) {
+                if (wave == SC_WAVE_TRI) return 1;
+                if (wave == SC_WAVE_SAW) return 2;
+                if (wave == SC_WAVE_SQR)
+                    return cross != 0 ? 5 : pwm == SC_Q16(0.5) ? 3 : 4;
+                return 0;
+            };
+            publish(panelWave_[layer][0], param(panelWave_[layer][0]).toNormalised(waveform(L.o1_wave, L.cross2, L.o1_pwm)));
+            publish(panelWave_[layer][1], param(panelWave_[layer][1]).toNormalised(waveform(L.o2_wave, L.cross, L.o2_pwm)));
         }
+        const int enabled[] = {chorus_[selectedLayer].on, P.fx.reverb.on, X.tapeMix, X.bbdMix,
+                               X.greyMix, X.flangeMix, X.phaserMix, X.diffuseMix, X.spaceMix};
+        for (int effect = 0; effect < FxEnd - FxStart; ++effect)
+            publish(FxStart + effect, enabled[effect] ? 1.0f : 0.5f);
     }
 
     void gateEffects(sc_patch_t& patch)
@@ -443,9 +612,9 @@ private:
     {
         mpc::PluginInfo i;
         i.name = "CFSynthex";
-        i.vendor = "Scintilla Port";
+        i.vendor = "Synth Patch Vault";
         i.uniqueId = MPC_FOURCC('S', 'w', 'k', '6');
-        i.version = 560;
+        i.version = 1140;
         i.isInstrument = true;
         i.numInputs = 0;
         i.latencySamples = SC_LIM_LOOK;
@@ -470,18 +639,120 @@ private:
         lastHome_ = currentHome;
         lastProgram_ = currentProgram;
         if (getInt(applyUpper) != 0) {
-            set(Patch, get(upperPick));
+            setHostParameterValue(Patch, getNormalised(upperPick));
             setNormalised(applyUpper, 0);
             setNormalised(home, 0);
             setNormalised(program, 0);
             lastHome_ = lastProgram_ = 0;
         }
         if (getInt(applyLower) != 0) {
-            set(LowerPatch, get(lowerPick));
+            setHostParameterValue(LowerPatch, getNormalised(lowerPick));
             setNormalised(applyLower, 0);
             setNormalised(program, 0);
             lastProgram_ = 0;
         }
+    }
+
+    void clearPatchEdits(bool lower)
+    {
+        const bool followsUpper = !lower && getInt(LowerPatch) == 0;
+        const int untouchedLayer = lower ? 0 : 1;
+        const int scope = getInt(EditScope);
+        for (size_t slot = 0; slot < partIndices_.size(); ++slot) {
+            const auto& parts = partIndices_[slot];
+            if (!parts[0]) continue;
+            const int legacyIndex = FirstEdit + static_cast<int>(slot);
+            const float shared = getNormalised(legacyIndex);
+            const bool affectsUntouched = isChorus_[slot] || scope == 0 || scope == untouchedLayer + 1;
+            if (!followsUpper && shared > 0 && affectsUntouched && getNormalised(parts[untouchedLayer]) == 0)
+                setNormalised(parts[untouchedLayer], shared);
+            setNormalised(legacyIndex, 0);
+        }
+        if (!lower) {
+            for (int index = FirstEdit; index < sequenceRate_; ++index)
+                setNormalised(index, 0);
+            for (int index = FxStart; index < FxEnd; ++index)
+                setNormalised(index, 0);
+            set(Cutoff, 0);
+            set(Resonance, 0);
+        }
+        for (int layer = 0; layer < 2; ++layer) {
+            if (layer != int(lower) && !followsUpper) continue;
+            for (const auto& parts : partIndices_)
+                if (parts[layer]) setNormalised(parts[layer], 0);
+            for (int oscillator = 0; oscillator < 2; ++oscillator)
+                setNormalised(panelWave_[layer][oscillator], 0);
+        }
+    }
+
+    static std::string defaultUserFolder()
+    {
+        const auto& folder = mpc::pluginFolder();
+        return folder.empty() ? std::string{} : folder + "/CFSynthex User";
+    }
+
+    void updateUserStorage()
+    {
+        int completedSlot = -1;
+        const auto result = userBank_.takeResult(completedSlot);
+        if (result != UserBank::Ready) {
+            set(userStatus_, result);
+            if (result == UserBank::Saved) {
+                const int program = int(SC_N_PRESETS) + completedSlot;
+                if (getInt(Patch) == program) {
+                    patchIndex_ = -1;
+                    notifyHostParameterChanged(timbreLcd_);
+                    requestDisplayUpdate();
+                }
+                if (getInt(LowerPatch) == program + 1) patchIndex_ = -1;
+            }
+            if (result == UserBank::Occupied) {
+                pendingSlot_ = completedSlot;
+                setNormalised(pendingUser_, 1);
+            }
+        }
+        const int slot = getInt(userSlot_);
+        set(userName_, slot);
+        if (getBool(cancelUser_) || (pendingSlot_ >= 0 && pendingSlot_ != slot)) {
+            pendingSlot_ = -1;
+            setNormalised(pendingUser_, 0);
+            setNormalised(cancelUser_, 0);
+        }
+        if (getBool(storeUser_)) {
+            setNormalised(storeUser_, 0);
+            pendingSound_.patch = synth_.patch;
+            pendingSound_.chorus = chorus_;
+            pendingSound_.effects = X;
+            const int selected = getInt(Patch);
+            const int source = selected < int(SC_N_PRESETS)
+                ? selected : userBank_.source(selected - int(SC_N_PRESETS));
+            pendingSound_.source = std::max(source, 0);
+            pendingSound_.balance = balance;
+            pendingSound_.tune = tune;
+            pendingSound_.fineTune = fineTune;
+            if (userBank_.source(slot) >= 0) {
+                pendingSlot_ = slot;
+                setNormalised(pendingUser_, 1);
+                set(userStatus_, UserBank::Occupied);
+            } else {
+                set(userStatus_, userBank_.request(slot, pendingSound_, false) ? UserBank::Busy : UserBank::Unavailable);
+            }
+        }
+        if (getBool(confirmUser_)) {
+            setNormalised(confirmUser_, 0);
+            if (pendingSlot_ == slot) {
+                set(userStatus_, userBank_.request(slot, pendingSound_, true) ? UserBank::Busy : UserBank::Unavailable);
+                pendingSlot_ = -1;
+                setNormalised(pendingUser_, 0);
+            }
+        }
+    }
+
+    const UserBank::Sound* storedSound(int program) const
+    {
+        if (program < int(SC_N_PRESETS)) return nullptr;
+        const int slot = program - int(SC_N_PRESETS);
+        return userBank_.source(slot) < 0 ? nullptr : &userBank_.sound(slot);
     }
 
     void updatePatch()
@@ -492,7 +763,8 @@ private:
         const int lower = getInt(LowerPatch);
         const bool changed = index != patchIndex_ || lower != lowerIndex_;
         const int scope = getInt(EditScope);
-        bool edited = scope != scope_;
+        const int previousPanelLayer = presentedLayer_;
+        bool edited = scope != scope_ || getInt(PanelLayer) != previousPanelLayer;
         for (int i = FirstEdit; i < seqPage_; ++i) {
             if ((i >= KeysStart && i < partStart_) || i == PanelLayer)
                 continue;
@@ -507,32 +779,47 @@ private:
                 lastPanelWave_[layer][oscillator] = value;
             }
         }
+        const int age = getInt(vintage_) ? int(get(vintageAge_) * (65536.0f / 100)) : 0;
+        edited |= age != vintageAmount_;
+        vintageAmount_ = age;
         if (!changed && !edited && cutoff == cutoff_ && resonance == resonance_)
             return;
 
+        const auto* upperUser = storedSound(index);
         if (changed) {
-            sc_preset_load(static_cast<unsigned>(index), &factory_);
-            factoryChorus_[0] = factoryChorus_[1] = factory_.fx.chorus;
+            if (upperUser) {
+                factory_ = upperUser->patch;
+                factoryChorus_ = upperUser->chorus;
+            } else {
+                sc_preset_load(index < int(SC_N_PRESETS) ? static_cast<unsigned>(index) : 0u, &factory_);
+                factoryChorus_[0] = factoryChorus_[1] = factory_.fx.chorus;
+            }
             if (lower > 0) {
-                sc_patch_t lowerFactory;
-                sc_preset_load(static_cast<unsigned>(lower - 1), &lowerFactory);
-                factory_.layer[1] = lowerFactory.layer[0];
-                factoryChorus_[1] = lowerFactory.fx.chorus;
+                if (const auto* lowerUser = storedSound(lower - 1)) {
+                    factory_.layer[1] = lowerUser->patch.layer[0];
+                    factoryChorus_[1] = lowerUser->chorus[0];
+                } else if (lower <= int(SC_N_PRESETS)) {
+                    sc_patch_t lowerFactory;
+                    sc_preset_load(static_cast<unsigned>(lower - 1), &lowerFactory);
+                    factory_.layer[1] = lowerFactory.layer[0];
+                    factoryChorus_[1] = lowerFactory.fx.chorus;
+                }
             }
         }
         sc_patch_t patch = factory_;
         chorus_ = factoryChorus_;
         sc_perf_t perf;
         sc_perf_default(&perf);
-        X = EffectSettings{};
+        X = upperUser ? upperUser->effects : EffectSettings{};
         S = Sequencer::Config{};
-        balance = tune = fineTune = 0;
+        balance = upperUser ? upperUser->balance : 0;
+        tune = upperUser ? upperUser->tune : 0;
+        fineTune = upperUser ? upperUser->fineTune : 0;
         releaseOverride.fill(-1);
         const bool previouslyHeld = holdEnabled;
         holdEnabled = false;
         applyPanel(patch, perf, scope);
         gateEffects(patch);
-        cacheFxValues(patch);
         for (int i = 0; i < 2; ++i) {
             auto& layer = patch.layer[i];
             applyWave(lastPanelWave_[i][0], layer.o1_wave, layer.o1_pwm, layer.cross2,
@@ -548,6 +835,7 @@ private:
             if (resonance != 0)
                 layer.reso = mpc::clamp(layer.reso + static_cast<int32_t>(resonance * (65536.0f / 100)), 0, 65536);
         }
+        cachePanelValues(patch, perf);
         const auto& prev = synth_.patch;
         if (changed || patch.voice_mode != prev.voice_mode || patch.split != prev.split ||
             patch.polyphony != prev.polyphony || patch.layer[0].key_assign != prev.layer[0].key_assign ||
@@ -564,26 +852,63 @@ private:
         synth_.balance = balance;
         sc_pitch_bend(&synth_, bend_ + tune + fineTune / 100);
         sc_reprep(&synth_);
+        sc_set_vintage(&synth_, vintageAmount_);
         if (previouslyHeld && !holdEnabled && !sustain_)
             releaseDeferred();
         scope_ = scope;
+        presentedLayer_ = getInt(PanelLayer);
+        if (changed || previousPanelLayer != presentedLayer_)
+            requestDisplayUpdate();
         patchIndex_ = index;
         lowerIndex_ = lower;
         cutoff_ = cutoff;
         resonance_ = resonance;
     }
 
+    void syncPlayIndicator(bool playing)
+    {
+        if (getBool(playIndicator_) == playing) return;
+        setNormalised(playIndicator_, playing ? 1.0f : 0.0f);
+        notifyHostParameterChanged(playIndicator_);
+        requestDisplayUpdate();
+    }
+
+    bool publishReadout(int index, int value)
+    {
+        if (getInt(index) == value) return false;
+        set(index, value);
+        notifyHostParameterChanged(index);
+        return true;
+    }
+
     void updateSequenceDisplay()
     {
-        const int first = getInt(seqPage_) * 16;
-        for (int i = 0; i < 16; ++i) {
-            const int paramIndex = seqPage_ + 1 + i;
-            const int note = sequencer_.eventNote(S.track, first + i);
-            if (getInt(paramIndex) != note) set(paramIndex, float(note));
+        const bool previous = getBool(previousSequencePage_);
+        const bool next = getBool(nextSequencePage_);
+        int page = getInt(seqPage_);
+        if (previous || next) {
+            page += int(next) - int(previous);
+            if (previous) publishReadout(previousSequencePage_, 0);
+            if (next) publishReadout(nextSequencePage_, 0);
         }
+        const int count = sequencer_.visibleEventCount(S.track);
+        if (!previous && !next && displayTrack_ == S.track && sequencer_.recording() &&
+            count > displayEventCount_ && count > 1 && (count - 1) / 16 != (displayEventCount_ - 1) / 16)
+            page = (count - 1) / 16;
+        displayTrack_ = S.track;
+        displayEventCount_ = count;
+
+        page = mpc::clamp(page, 0, int(param(seqPage_).max));
+        bool updated = publishReadout(seqPage_, page);
+        updated |= page != displayedEventPage_ || previous || next;
+        displayedEventPage_ = page;
+        const int first = page * 16;
+        for (int i = 0; i < 16; ++i)
+            updated |= publishReadout(seqPage_ + 1 + i, sequencer_.eventNote(S.track, first + i));
+
         const int relative = sequencer_.activeEvent(S.track) - first;
-        const int highlight = relative >= 0 && relative < 16 ? relative + 1 : 0;
-        if (getInt(seqPage_ + 17) != highlight) set(seqPage_ + 17, float(highlight));
+        updated |= publishReadout(seqPage_ + 17, relative >= 0 && relative < 16 ? relative + 1 : 0);
+        if (updated) requestDisplayUpdate();
     }
 
     void clearKeys()
@@ -624,10 +949,11 @@ private:
             const auto perf = synth_.perf;
             sc_init(&synth_, &patch);
             synth_.perf = perf;
-        synth_.part_chorus[0] = chorus_[0];
-        synth_.part_chorus[1] = chorus_[1];
+            synth_.part_chorus[0] = chorus_[0];
+            synth_.part_chorus[1] = chorus_[1];
             synth_.balance = balance;
             sc_reprep(&synth_);
+            sc_set_vintage(&synth_, vintageAmount_);
             sc_pitch_bend(&synth_, bend_ + tune + fineTune / 100);
             sustain_ = false;
             deferred_.fill(false);
@@ -695,6 +1021,7 @@ private:
     mpc::dsp::Smoother volume_;
     static constexpr int MaxParameters = KeysStart + 88 + 2 * (PanelEnd - FirstEdit);
     std::array<Range, MaxParameters> ranges_{};
+    std::array<std::atomic<float>, MaxParameters + 64> resolvedPanel_{};
     std::array<float, MaxParameters> fxEffective_{};
     int fxKnob_[FxKnobCount]{};
     int fxSources_[FxEnd - FxStart][FxKnobCount]{};
@@ -708,15 +1035,25 @@ private:
     std::array<sc_chorus_p_t, 2> chorus_{}, factoryChorus_{};
     int partStart_ = 0;
     int seqPage_ = 0;
-    int playSequence_ = 0;
-    int lastPlaySequence_ = 0;
+    int playSequence_ = 0, playIndicator_ = 0, timbreLcd_ = 0;
+    int followKeys_ = 0;
+    int displayedEventPage_ = -1, displayTrack_ = -1, displayEventCount_ = 0;
+    int clearTrack_ = 0, vintage_ = 0, vintageAge_ = 0, vintageAmount_ = 0;
+    UserBank userBank_;
+    UserBank::Sound pendingSound_{};
+    int pendingSlot_ = -1;
+    int storeUser_ = 0, userSlot_ = 0, userStatus_ = 0, confirmUser_ = 0, cancelUser_ = 0;
+    int pendingUser_ = 0, userName_ = 0;
+    int sequenceTrack_ = 0, sequenceRest_ = 0, sequenceRate_ = 0;
+    int previousSequencePage_ = 0, nextSequencePage_ = 0;
+    bool lastPlaySequence_ = false;
     int panelWave_[2][2]{};
     int lastPanelWave_[2][2]{};
     int lastHome_ = 0, lastProgram_ = 0;
     int lowerIndex_ = -1;
     std::array<int, 2> releaseOverride{};
     bool holdEnabled = false;
-    int scope_ = 0;
+    int scope_ = 0, presentedLayer_ = -1;
     int32_t balance = 0;
     int32_t tune = 0;
     int32_t fineTune = 0;
@@ -727,4 +1064,6 @@ private:
     bool sustain_ = false;
 };
 
+#ifndef CFSYNTHEX_DESKTOP
 MPC_PLUGIN_ENTRY(ScintillaMPC)
+#endif

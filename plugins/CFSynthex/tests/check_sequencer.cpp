@@ -26,6 +26,8 @@ int main()
     seq.keyUp(60);
     config.rest = 0;
     seq.control(config, synth);
+    config.rest = 1;
+    seq.control(config, synth);
     seq.keyDown(config, 65, 110);
     seq.keyUp(65);
     config.erase = 1;
@@ -68,6 +70,7 @@ int main()
     config.ready = 0;
     loaded.control(config, synth);
     loaded.keyDown(config, 70, 100);
+    if (loaded.eventNote(1, 0) != 70 || loaded.visibleEventCount(1) != 1) return 28;
     loaded.process(config, synth, 0, 9000, render);
     loaded.keyUp(70);
     config.write = 0;
@@ -75,6 +78,35 @@ int main()
     loaded.save(restored);
     if (restored.size() != 22 || restored[15] != 1 || restored[16] != 70 || restored[18] != 2)
         return 6;
+
+    config.track = 0;
+    config.loop = 1;
+    Instrument clearing;
+    loaded.playFromBeginning(clearing);
+    loaded.process(config, clearing, 0, 8, render);
+    if (clearing.on != 2 || loaded.activeEvent(0) != 0) return 25;
+    loaded.clearTrack(0, clearing);
+    if (clearing.off != 1 || loaded.eventNote(0, 0) != -1 ||
+        loaded.activeEvent(0) != -1 || loaded.eventNote(1, 0) != 70 ||
+        !loaded.running()) return 26;
+    loaded.process(config, clearing, 0, 9000, render);
+    if (clearing.last != 70) return 27;
+
+    Sequencer follow;
+    Sequencer::Config followConfig;
+    Instrument followed;
+    follow.load(snapshot.data(), snapshot.size());
+    follow.baseline(followConfig);
+    follow.playFromBeginning(followed);
+    if (!follow.keyDown(followConfig, 40, 100)) return 29;
+    follow.process(followConfig, followed, 0, 10, render);
+    if (followed.last != 64) return 30;
+    followConfig.followKeys = false;
+    follow.control(followConfig, followed);
+    if (follow.keyDown(followConfig, 42, 100)) return 31;
+    follow.playFromBeginning(followed);
+    follow.process(followConfig, followed, 0, 10, render);
+    if (followed.last != 60) return 32;
 
     std::puts("Sequencer: notes, ties, rests, deletion, gate, realtime overdub and storage verified.");
 }

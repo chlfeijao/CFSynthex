@@ -54,3 +54,7 @@ o código em `licenses/`.
 [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). A fotografia foi
 redimensionada e centralizada sobre um suporte claro, com o fundo original.
 O arquivo original acompanha o código em `artwork/synthex.jpg`.
+
+## VST3
+
+- **Filipe Coelho e contribuidores** — [DISTRHO Plugin Framework](https://github.com/DISTRHO/DPF), revisão `4238e1c7f0351bbe488d79f0899c540543ac7583`, licença ISC. O framework e sua camada travesty hospedam o motor no formato VST3.

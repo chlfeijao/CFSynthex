@@ -102,6 +102,7 @@ int sc_sequence_route(const sc_synth_t *s, int assignment);
 void sc_note_on_mask(sc_synth_t *s, int note, int32_t vel_q16, int mask);
 void sc_note_off_mask(sc_synth_t *s, int note, int mask);
 void sc_all_off(sc_synth_t *s);
+void sc_set_vintage(sc_synth_t *s, int32_t amount_q16);
 void sc_pitch_bend(sc_synth_t *s, int32_t semis_q16);
 void sc_reprep(sc_synth_t *s);
 /* the reverb alone (sc_render runs it; these are for tests): set it from the patch's, then L R (Q20)

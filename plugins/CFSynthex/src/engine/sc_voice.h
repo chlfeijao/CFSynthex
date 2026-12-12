@@ -65,6 +65,7 @@ typedef struct {
     sc_svf_t f1, f2;
     int64_t cur, target;                        /* pitch, Q32: a slow portamento's steps are far below Q16 */
     int32_t vel;                                /* 0..1, Q16 */
+    int32_t vintage_pitch1, vintage_pitch2, vintage_cutoff;
     int32_t bend;                               /* this voice's bend (pitch bend or unison detune), Q16 */
     int32_t off1, off2, c1, c2;                 /* glide pitch offsets (Q24) and their decay (Q30) */
     int32_t l1, l2;                             /* the last LFO outputs, for the block-rate cutoff */

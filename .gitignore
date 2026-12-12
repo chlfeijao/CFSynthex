@@ -17,3 +17,7 @@ __pycache__/
 # OS cruft
 .DS_Store
 Thumbs.db
+
+# Local plug-in user banks and build metadata
+CFSynthex User/
+.zig-cache/

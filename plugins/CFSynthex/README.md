@@ -1,4 +1,4 @@
-# CFSynthex 0.5.5
+# CFSynthex 1.1.4
 
 Instrumento VST2 para o AKAI MPC Key 61 em modo standalone. O motor do
 Scintilla processa MIDI e produz áudio estéreo a 44,1 kHz. São 80 timbres
@@ -12,7 +12,7 @@ A troca de timbre limpa as vozes e caudas em curso.
 1. Use MPC OS 3.10.1 ou posterior no Key 61.
 2. Em **Preferences → Enhancements (Beta)**, ative **Enable Enhancements**
    e **External Plugin Support**.
-3. Copie a pasta inteira **Scintilla Port - VST - CFSynthex** para
+3. Copie a pasta inteira **Synth Patch Vault - VST - CFSynthex** para
    **VST2 Plugins** na raiz de um cartão SD ou pendrive.
 4. Use a taxa de 44,1 kHz. Crie uma faixa de instrumento e escolha **CFSynthex** em **External VST Plugins**.
    Selecione um dos timbres e salve o projeto da maneira habitual.
@@ -30,8 +30,8 @@ A troca de timbre limpa as vozes e caudas em curso.
   integra MIDI, automação, estado e interface pelo SDK da MPC.
 - Este port cobre o instrumento e o banco de timbres. O painel completo do
   Synthex em uma única tela e o firmware do FM-1 ficam fora do escopo do port.
-- O nome exibido no host é **CFSynthex**, com **Scintilla Port** como
-  identificação provisória do fabricante. O projeto é independente da Akai.
+- O nome exibido no host é **CFSynthex**, com **Synth Patch Vault** como
+  identificação do fabricante. O projeto é independente da Akai.
 
 ## Compilação e licença
 
@@ -44,22 +44,13 @@ plugin-fonte. O SDK da inMusic segue a licença MIT, incluída na raiz do SDK.
 
 ## Interface e créditos
 
-**HOME** mostra a foto do Elka Synthex e um teclado indicador A0–C8.
-As 52 teclas brancas e 36 pretas mostram notas MIDI recebidas quando o host
-atualiza os parâmetros de exibição. A foto de Matt Friedman mantém o fundo
-original e está sob CC BY 3.0. O navegador abre tocando no nome ou em Timbres.
-Selecione um dos quatro bancos de ROM ou quatro de memórias e toque no patch.
-**Voltar** fecha o navegador. O banco lista dez patches por vez.
+**HOME** mostra o Elka Synthex, o programa e o banco. **PATCHES** reúne os
+seletores Upper e Lower e os comandos para o banco User. As seções de síntese
+são distribuídas nas telas LFO 1, TUNING, OSC 1, OSC 2, GLIDE, NOISE, FILTER,
+FILTER ENV, AMP ENV, CHORUS e LFO 2. As telas SEQ e FX completam os 15 painéis.
 
-**PROGRAM** seleciona timbres independentes para Upper e Lower, a camada exibida,
-afinação, modo Single/Split/Double, polifonia, ponto de divisão, balanço e Master.
-**OSC**, **VCF**, **VCA**, **LFO 1**, **LFO 2**, **GLIDE** e **PERF** agrupam
-os controles como no painel de hardware. Em páginas de edição, escolha Upper
-ou Lower antes de mover os controles.
-
-Os arquivos em `skins/` já estão prontos para o build. Para regenerá-los,
-instale Pillow e rode `python3 plugins/CFSynthex/make_skin.py plugins/CFSynthex/build/params.json`
-na raiz do SDK. A arte do letreiro e a foto usadas pelo script estão em `artwork/`.
+O build copia os recursos aprovados em `skins/`, incluindo os mapas de
+Q-Link. O ícone de 270 × 110 fica na raiz da pasta instalada.
 
 Veja `CREDITOS.md` para autoria do sintetizador original, do motor e das
 referências. O identificador VST foi preservado da versão anterior.

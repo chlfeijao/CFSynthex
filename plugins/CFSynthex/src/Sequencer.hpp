@@ -13,6 +13,7 @@ public:
     struct Config {
         int track = 0, rate = 8 * 65536, gate = 49152;
         int loop = 0, realtime = 0;
+        bool followKeys = true;
         int track1 = 1, track2 = 1, track3 = 1, track4 = 1;
         int write = 0, rest = 0, erase = 0, ready = 0, rewind = 0;
         int keySet = 0, splitSet = 0;
@@ -33,6 +34,7 @@ public:
     template<class Synth>
     void control(const Config& c, Synth& synth)
     {
+        if (!c.followKeys) transpose_ = 0;
         if (c.keySet != last_.keySet) keyEdit_ = 1;
         if (c.splitSet != last_.splitSet) keyEdit_ = 2;
         if (c.rewind != last_.rewind) {
@@ -65,7 +67,8 @@ public:
                 readyForKey_ = true;
             }
         }
-        if (c.rest != last_.rest && (armed_ || readyForKey_)) {
+        const bool restPressed = c.rest != last_.rest && (c.realtime || c.rest);
+        if (restPressed && (armed_ || readyForKey_)) {
             capturing_ = armed_;
             if (capturing_) beginEdit();
             transpose_ = 0;
@@ -73,7 +76,7 @@ public:
         }
         if (writing_ && !c.realtime) {
             if (c.erase != last_.erase && !overwrite_) pop(c.track);
-            if (c.rest != last_.rest) {
+            if (restPressed) {
                 beginEdit();
                 if (held_ >= 0 && lastNote(c.track) == held_) extend(c.track, 1);
                 else if (lastNote(c.track) == Rest) extend(c.track, 1);
@@ -92,8 +95,8 @@ public:
             return true;
         }
         if (!writing_) {
-            if ((readyForKey_ || playing_) && note <= split_.load()) {
-                transpose_ = note - root_.load();
+            if ((readyForKey_ || (playing_ && c.followKeys)) && note <= split_.load()) {
+                transpose_ = c.followKeys ? note - root_.load() : 0;
                 if (readyForKey_) start();
                 return true;
             }
@@ -141,12 +144,37 @@ public:
         start();
     }
 
+    template<class Synth>
+    void clearTrack(int track, Synth& synth)
+    {
+        if (writing_ && track == captureTrack_) {
+            recordedNote_ = held_ = -1;
+            capturing_ = armed_ = writing_ = overwrite_ = false;
+        }
+        auto& cursor = cursors_[track];
+        release(cursor, synth);
+        cursor = Cursor{};
+        tracks_[track].count.store(0);
+    }
+
+    void rearmStepRest() { last_.rest = 0; }
+
     bool running() const { return playing_; }
+
+    bool recording() const { return writing_; }
+
+    int visibleEventCount(int track) const
+    {
+        const int count = tracks_[track].count.load();
+        return count + int(pendingNote(track, count));
+    }
 
     int eventNote(int track, int event) const
     {
         const auto& line = tracks_[track];
-        return event < line.count.load() ? int(line.events[event].load() & 255) : -1;
+        const int count = line.count.load();
+        if (event < count) return int(line.events[event].load() & 255);
+        return event == count && pendingNote(track, count) ? recordedNote_ : -1;
     }
 
     int activeEvent(int track) const
@@ -244,13 +272,18 @@ private:
     std::array<Track, 4> tracks_{};
     std::array<Cursor, 4> cursors_{};
     Config last_;
-    std::atomic<int> root_{36}, split_{48};
+    std::atomic<int> root_{36}, split_{108};
     bool readyForKey_ = false, overwrite_ = false;
     int transpose_ = 0, keyEdit_ = 0;
     bool writing_ = false, armed_ = false, playing_ = false, capturing_ = false;
     int held_ = -1, elapsed_ = 0, captureTrack_ = 0;
     int recordedNote_ = -1, recordedVelocity_ = 0;
     int recordTick_ = 0, noteStart_ = 0, writtenTicks_ = 0;
+
+    bool pendingNote(int track, int count) const
+    {
+        return count < Capacity && capturing_ && captureTrack_ == track && recordedNote_ >= 0;
+    }
 
     void beginEdit()
     {

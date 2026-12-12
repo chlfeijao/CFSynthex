@@ -30,6 +30,21 @@ void sc_reprep(sc_synth_t *s)
 #endif
 }
 
+void sc_set_vintage(sc_synth_t *s, int32_t amount_q16)
+{
+    /* Repeatable component tolerances per voice, scaled by Age.
+       At 50 years: up to ±18 cents per oscillator and ±1.2 semitones at the filter cutoff. */
+    for (int layer = 0; layer < 2; ++layer) {
+        for (int voice = 0; voice < SC_VOICES; ++voice) {
+            sc_voice_t *v = &s->layer[layer].v[voice];
+            uint32_t variation = 0x9E3779B9u * (uint32_t)(1 + voice + layer * SC_VOICES);
+            v->vintage_pitch1 = ((int32_t)(variation & 255u) - 128) * amount_q16 * 18 / 12800;
+            v->vintage_pitch2 = ((int32_t)((variation >> 11) & 255u) - 128) * amount_q16 * 18 / 12800;
+            v->vintage_cutoff = ((int32_t)((variation >> 22) & 255u) - 128) * amount_q16 * 12 / 1280;
+        }
+    }
+}
+
 void sc_init(sc_synth_t *s, const sc_patch_t *patch)
 {
     memset(s, 0, sizeof *s);
