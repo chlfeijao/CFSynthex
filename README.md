@@ -3,11 +3,13 @@
 
 ## CFSynthex 1.1.4
 
-- [MPC 3.10.1, ARM de 32 e 64 bits](https://github.com/chlfeijao/CFSynthex/releases/download/v1.1.4/CFSynthex-1.1.4-MPC.zip)
-- [VST3 para Windows x64](https://github.com/chlfeijao/CFSynthex/releases/download/v1.1.4/CFSynthex-1.1.4-VST3-Windows-x64.zip)
-- [VST3 para macOS Universal](https://github.com/chlfeijao/CFSynthex/releases/download/v1.1.4/CFSynthex-1.1.4-VST3-macOS-Universal.zip)
-- [Manual em português](https://github.com/chlfeijao/CFSynthex/releases/download/v1.1.4/CFSynthex-Manual-PT.pdf) · [English user manual](https://github.com/chlfeijao/CFSynthex/releases/download/v1.1.4/CFSynthex-Manual-EN.pdf)
-- [Código-fonte para recuperação](https://github.com/chlfeijao/CFSynthex/releases/download/v1.1.4/CFSynthex-1.1.4-Fonte.zip) · [Instruções de recuperação](docs/BUILD-AND-RECOVERY.md)
+[Notas do lançamento](https://github.com/chlfeijao/CFSynthex/releases/tag/v1.1.4) · [Hashes SHA-256](https://raw.githubusercontent.com/chlfeijao/CFSynthex/48ce728b51df0c46f80b5258ff71ef72058c5012/downloads/SHA256SUMS.txt)
+
+- [MPC 3.10.1, ARM de 32 e 64 bits](https://raw.githubusercontent.com/chlfeijao/CFSynthex/48ce728b51df0c46f80b5258ff71ef72058c5012/downloads/CFSynthex-1.1.4-MPC.zip)
+- [VST3 para Windows x64](https://raw.githubusercontent.com/chlfeijao/CFSynthex/48ce728b51df0c46f80b5258ff71ef72058c5012/downloads/CFSynthex-1.1.4-VST3-Windows-x64.zip)
+- [VST3 para macOS Universal](https://raw.githubusercontent.com/chlfeijao/CFSynthex/48ce728b51df0c46f80b5258ff71ef72058c5012/downloads/CFSynthex-1.1.4-VST3-macOS-Universal.zip)
+- [Manual em português](https://raw.githubusercontent.com/chlfeijao/CFSynthex/48ce728b51df0c46f80b5258ff71ef72058c5012/downloads/CFSynthex-Manual-PT.pdf) · [English user manual](https://raw.githubusercontent.com/chlfeijao/CFSynthex/48ce728b51df0c46f80b5258ff71ef72058c5012/downloads/CFSynthex-Manual-EN.pdf)
+- [Código-fonte para recuperação](https://raw.githubusercontent.com/chlfeijao/CFSynthex/48ce728b51df0c46f80b5258ff71ef72058c5012/downloads/CFSynthex-1.1.4-Fonte.zip) · [Instruções de recuperação](docs/BUILD-AND-RECOVERY.md)
 
 ![Tela HOME do MPC](docs/manual/images/home.png)
 ![Sequenciador do MPC](docs/manual/images/sequencer.png)

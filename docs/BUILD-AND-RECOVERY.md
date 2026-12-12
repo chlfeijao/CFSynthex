@@ -2,7 +2,8 @@
 
 A tag `v1.1.4` contém o código C/C++, o SDK MPC, o wrapper VST3 com a cópia
 do DPF utilizada, os recursos de interface e as fontes dos manuais. O lançamento
-inclui também os ZIPs de distribuição, os dois PDFs e um arquivo de hashes.
+traz links diretos para os ZIPs, os dois PDFs e os hashes SHA-256, versionados
+na branch `downloads-v1.1.4`.
 
 ## Obter a revisão / Check out the release
 
